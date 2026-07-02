@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elevator SCAN Algorithm</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #0f1117;
+  color: #dde;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px;
+  min-height: 100vh;
+}
+h1 {
+  font-size: 1.3em;
+  color: #7ab8f5;
+  margin-bottom: 14px;
+  letter-spacing: 0.04em;
+}
+.app {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+canvas {
+  border: 2px solid #2a3a4a;
+  border-radius: 6px;
+  background: #0a0f18;
+  flex-shrink: 0;
+}
+.panel {
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card {
+  background: #131926;
+  border: 1px solid #2a3a4a;
+  border-radius: 8px;
+  padding: 11px 13px;
+}
+.card h3 {
+  font-size: 0.78em;
+  color: #7ab8f5;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.btn-row { display: flex; flex-wrap: wrap; gap: 7px; }
+button {
+  padding: 6px 13px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 0.82em;
+  font-weight: 600;
+  transition: filter 0.15s;
+}
+button:hover:not(:disabled) { filter: brightness(1.2); }
+button:disabled { opacity: 0.38; cursor: default; }
+.btn-run    { background: #27ae60; color: #fff; }
+.btn-stop   { background: #c0392b; color: #fff; }
+.btn-pause  { background: #d68910; color: #fff; }
+.btn-resume { background: #2980b9; color: #fff; }
+.btn-add    { background: #8e44ad; color: #fff; }
+.btn-rand   { background: #16a085; color: #fff; }
+.row-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.row-input label { font-size: 0.82em; color: #aab; width: 38px; }
+select {
+  background: #0d1117;
+  color: #eee;
+  border: 1px solid #3a5a7a;
+  border-radius: 4px;
+  padding: 4px 7px;
+  font-size: 0.82em;
+  flex: 1;
+}
+.status-box {
+  background: #0d1117;
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 0.84em;
+  color: #9cf;
+  min-height: 28px;
+}
+.queue-scroll {
+  max-height: 140px;
+  overflow-y: auto;
+}
+.qi {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  margin-bottom: 3px;
+  font-size: 0.8em;
+}
+.qi-ride { background: #12243a; }
+.qi-wait { background: #1a2010; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.empty-msg { font-size: 0.8em; color: #556; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; }
+.leg-item { display: flex; align-items: center; gap: 5px; font-size: 0.78em; color: #aab; }
+</style>
+</head>
+<body>
+<h1>Elevator Algorithm (SCAN) Simulation</h1>
+<div class="app">
+  <canvas id="cv" width="450" height="490"></canvas>
+  <div class="panel">
+
+    <div class="card">
+      <h3>Simulation</h3>
+      <div class="btn-row">
+        <button class="btn-run"    id="bRun">&#9654; Run</button>
+        <button class="btn-stop"   id="bStop"   disabled>&#9632; Stop</button>
+        <button class="btn-pause"  id="bPause"  disabled>&#10074;&#10074; Pause</button>
+        <button class="btn-resume" id="bResume" disabled>&#9654; Resume</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Add Request</h3>
+      <div class="row-input">
+        <label>From</label>
+        <select id="sFrom">
+          <option value="1">Floor 1</option>
+          <option value="2">Floor 2</option>
+          <option value="3">Floor 3</option>
+          <option value="4">Floor 4</option>
+        </select>
+      </div>
+      <div class="row-input">
+        <label>To</label>
+        <select id="sTo">
+          <option value="1">Floor 1</option>
+          <option value="2">Floor 2</option>
+          <option value="3" selected>Floor 3</option>
+          <option value="4">Floor 4</option>
+        </select>
+      </div>
+      <div class="btn-row" style="margin-top:4px">
+        <button class="btn-add"  id="bAdd">Add Request</button>
+        <button class="btn-rand" id="bRand">Random Arrival</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Status</h3>
+      <div class="status-box" id="statusBox">Idle · Floor 1</div>
+    </div>
+
+    <div class="card">
+      <h3>Request Queue</h3>
+      <div class="queue-scroll" id="queueDiv">
+        <div class="empty-msg">No pending requests</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Legend (destination color)</h3>
+      <div class="legend" id="legend"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── Layout constants ─────────────────────────────────────────────────────────
+const CV_W = 450, CV_H = 490;
+const N_FLOORS = 4;
+const FLOOR_H   = 100;   // px per floor
+const BLDG_TOP  = 30;
+const BLDG_BOT  = BLDG_TOP + N_FLOORS * FLOOR_H; // 430
+const LABEL_X   = 8;
+const WAIT_X    = 60;    // waiting-area left edge
+const SHAFT_X   = 210;   // shaft left edge
+const SHAFT_W   = 96;    // shaft width
+const CAR_W     = SHAFT_W - 4;   // 92
+const CAR_H     = FLOOR_H - 12;  // 88
+const SPEED_PX  = 160;  // px/sec elevator travel
+const DOOR_SPD  = 2.2;  // open/close per second (0→1 scale)
+const DWELL     = 1.8;  // seconds doors stay open
+
+// Destination colors (index = floor number 1-4)
+const DEST_COLORS = ['', '#4fc3f7', '#81c784', '#ffb74d', '#f06292'];
+
+// ─── Coordinate helpers ───────────────────────────────────────────────────────
+function floorLineY(f) {
+  // y of the floor surface line (floor 1 = bottom)
+  return BLDG_BOT - (f - 1) * FLOOR_H;
+}
+function carTopY(f) {
+  // y of elevator car's top edge when resting at floor f
+  return floorLineY(f) - CAR_H - 2;
+}
+
+// ─── Simulation state ─────────────────────────────────────────────────────────
+const sim = {
+  floor: 1,
+  carY: carTopY(1),
+  direction: 'idle',   // 'up' | 'down' | 'idle'
+  targetFloor: null,
+  phase: 'idle',       // 'idle' | 'moving' | 'opening' | 'dwell' | 'closing'
+  doorOpen: 0,         // 0=closed, 1=fully open
+  dwellTimer: 0,
+  passengers: [],      // {to, color, id}
+  waiting: {1:[],2:[],3:[],4:[]},
+  running: false,
+  paused: false,
+  uid: 0,
+};
+
+// ─── SCAN algorithm ───────────────────────────────────────────────────────────
+function allStops() {
+  const s = new Set();
+  for (const p of sim.passengers) s.add(p.to);
+  for (let f = 1; f <= N_FLOORS; f++) {
+    if (sim.waiting[f].length > 0) s.add(f);
+  }
+  return s;
+}
+
+function nextTarget() {
+  const stops = allStops();
+  if (stops.size === 0) return null;
+  if (stops.has(sim.floor)) return sim.floor;
+
+  const arr = [...stops].sort((a, b) => a - b);
+
+  if (sim.direction === 'up' || sim.direction === 'idle') {
+    const above = arr.filter(f => f > sim.floor);
+    if (above.length > 0) { sim.direction = 'up';   return above[0]; }
+    const below = arr.filter(f => f < sim.floor);
+    if (below.length > 0) { sim.direction = 'down'; return below[below.length - 1]; }
+  } else {
+    const below = arr.filter(f => f < sim.floor);
+    if (below.length > 0) { sim.direction = 'down'; return below[below.length - 1]; }
+    const above = arr.filter(f => f > sim.floor);
+    if (above.length > 0) { sim.direction = 'up';   return above[0]; }
+  }
+  return null;
+}
+
+function doLoadUnload() {
+  // Drop off passengers reaching their floor
+  sim.passengers = sim.passengers.filter(p => p.to !== sim.floor);
+  // Board waiting people
+  sim.passengers.push(...sim.waiting[sim.floor]);
+  sim.waiting[sim.floor] = [];
+}
+
+// ─── Update ───────────────────────────────────────────────────────────────────
+let lastTs = null;
+
+function update(ts) {
+  if (lastTs === null) { lastTs = ts; }
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (sim.paused) return;
+
+  switch (sim.phase) {
+    case 'idle':
+      if (sim.running) {
+        const next = nextTarget();
+        if (next === null) {
+          sim.direction = 'idle';
+        } else if (next === sim.floor) {
+          sim.phase = 'opening';
+        } else {
+          sim.targetFloor = next;
+          sim.direction = next > sim.floor ? 'up' : 'down';
+          sim.phase = 'moving';
+        }
+      }
+      break;
+
+    case 'moving': {
+      const tY = carTopY(sim.targetFloor);
+      const dist = tY - sim.carY;
+      const step = SPEED_PX * dt;
+      if (Math.abs(dist) <= step) {
+        sim.carY = tY;
+        sim.floor = sim.targetFloor;
+        sim.phase = 'opening';
+      } else {
+        sim.carY += Math.sign(dist) * step;
+      }
+      break;
+    }
+
+    case 'opening':
+      sim.doorOpen = Math.min(1, sim.doorOpen + DOOR_SPD * dt);
+      if (sim.doorOpen >= 1) {
+        doLoadUnload();
+        sim.phase = 'dwell';
+        sim.dwellTimer = DWELL;
+      }
+      break;
+
+    case 'dwell':
+      sim.dwellTimer -= dt;
+      if (sim.dwellTimer <= 0) sim.phase = 'closing';
+      break;
+
+    case 'closing':
+      sim.doorOpen = Math.max(0, sim.doorOpen - DOOR_SPD * dt);
+      if (sim.doorOpen <= 0) sim.phase = 'idle';
+      break;
+  }
+}
+
+// ─── Drawing ──────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('cv');
+const ctx    = canvas.getContext('2d');
+
+function draw() {
+  ctx.clearRect(0, 0, CV_W, CV_H);
+  drawBuilding();
+  drawWaiting();
+  drawCar();
+  drawDirectionMarker();
+  drawHUD();
+}
+
+function drawBuilding() {
+  // Background
+  ctx.fillStyle = '#090d14';
+  ctx.fillRect(0, 0, CV_W, CV_H);
+
+  // Per-floor backgrounds and floor lines
+  for (let f = 1; f <= N_FLOORS; f++) {
+    const botY = floorLineY(f);
+    const topY = f < N_FLOORS ? floorLineY(f + 1) : BLDG_TOP;
+
+    // Floor background
+    ctx.fillStyle = f % 2 === 0 ? '#0e1520' : '#0b1018';
+    ctx.fillRect(WAIT_X, topY, SHAFT_X + SHAFT_W + 80 - WAIT_X, botY - topY);
+
+    // Floor surface line
+    ctx.strokeStyle = '#2a3d50';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(WAIT_X, botY);
+    ctx.lineTo(SHAFT_X + SHAFT_W + 60, botY);
+    ctx.stroke();
+
+    // Floor label
+    ctx.fillStyle = '#4a6a8a';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    const midY = topY + (botY - topY) / 2;
+    ctx.fillText(`${f}F`, SHAFT_X - 10, midY);
+
+    // Decorative: window on right side of waiting area
+    const winX = WAIT_X + 4;
+    const winH = 30;
+    const winW = 28;
+    const winY = midY - winH / 2;
+    ctx.fillStyle = '#0a1a2a';
+    ctx.strokeStyle = '#1e3a52';
+    ctx.lineWidth = 1;
+    ctx.fillRect(winX, winY, winW, winH);
+    ctx.strokeRect(winX, winY, winW, winH);
+    ctx.strokeRect(winX + 2, winY + 2, winW - 4, winH - 4);
+    // Window pane cross
+    ctx.beginPath();
+    ctx.moveTo(winX + winW / 2, winY);
+    ctx.lineTo(winX + winW / 2, winY + winH);
+    ctx.moveTo(winX, winY + winH / 2);
+    ctx.lineTo(winX + winW, winY + winH / 2);
+    ctx.stroke();
+  }
+
+  // Shaft background
+  ctx.fillStyle = '#07080f';
+  ctx.fillRect(SHAFT_X, BLDG_TOP, SHAFT_W, BLDG_BOT - BLDG_TOP);
+
+  // Shaft rails
+  ctx.strokeStyle = '#1a2a3a';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 5]);
+  [SHAFT_X + 8, SHAFT_X + SHAFT_W - 8].forEach(rx => {
+    ctx.beginPath();
+    ctx.moveTo(rx, BLDG_TOP);
+    ctx.lineTo(rx, BLDG_BOT);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // Shaft border
+  ctx.strokeStyle = '#2a4060';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(SHAFT_X, BLDG_TOP, SHAFT_W, BLDG_BOT - BLDG_TOP);
+
+  // Hall call panels (right of shaft)
+  const panelX = SHAFT_X + SHAFT_W + 6;
+  for (let f = 1; f <= N_FLOORS; f++) {
+    const botY = floorLineY(f);
+    const topY = f < N_FLOORS ? floorLineY(f + 1) : BLDG_TOP;
+    const midY = topY + (botY - topY) / 2;
+
+    ctx.fillStyle = '#0e1825';
+    ctx.strokeStyle = '#2a3a4a';
+    ctx.lineWidth = 1;
+    ctx.fillRect(panelX, midY - 18, 28, 36);
+    ctx.strokeRect(panelX, midY - 18, 28, 36);
+
+    // Up arrow indicator
+    const hasUp = sim.waiting[f].some(p => p.to > f);
+    ctx.fillStyle = hasUp ? '#2ecc71' : '#1a3a1a';
+    ctx.font = '10px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('▲', panelX + 14, midY - 7);
+
+    // Down arrow indicator
+    const hasDown = sim.waiting[f].some(p => p.to < f);
+    ctx.fillStyle = hasDown ? '#e74c3c' : '#3a1a1a';
+    ctx.fillText('▼', panelX + 14, midY + 7);
+  }
+}
+
+function drawWaiting() {
+  for (let f = 1; f <= N_FLOORS; f++) {
+    const people = sim.waiting[f];
+    if (!people.length) continue;
+    const botY = floorLineY(f);
+    const topY = f < N_FLOORS ? floorLineY(f + 1) : BLDG_TOP;
+    const groundY = botY - 2;
+    const startX = WAIT_X + 38;
+    people.forEach((p, i) => {
+      if (i >= 7) return;
+      drawPerson(startX + i * 18, groundY, p.color);
+    });
+    if (people.length > 7) {
+      ctx.fillStyle = '#aaa';
+      ctx.font = '10px Arial';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`+${people.length - 7}`, startX + 7 * 18, groundY);
+    }
+  }
+}
+
+function drawPerson(cx, groundY, color) {
+  ctx.save();
+  const headR = 5;
+  const headY = groundY - 20;
+
+  // Head
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, headY, headR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Stroke body parts
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  // Torso
+  ctx.moveTo(cx, headY + headR);
+  ctx.lineTo(cx, groundY - 8);
+  // Arms
+  ctx.moveTo(cx - 5, headY + headR + 4);
+  ctx.lineTo(cx + 5, headY + headR + 4);
+  // Left leg
+  ctx.moveTo(cx, groundY - 8);
+  ctx.lineTo(cx - 4, groundY);
+  // Right leg
+  ctx.moveTo(cx, groundY - 8);
+  ctx.lineTo(cx + 4, groundY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCar() {
+  const x  = SHAFT_X + 2;
+  const y  = sim.carY;
+  const w  = CAR_W;
+  const h  = CAR_H;
+  const cx = x + w / 2;
+
+  // Car body
+  const grad = ctx.createLinearGradient(x, y, x + w, y);
+  grad.addColorStop(0,   '#162840');
+  grad.addColorStop(0.5, '#1e3d60');
+  grad.addColorStop(1,   '#162840');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+
+  // Passengers inside (drawn before doors)
+  const MAX_COLS = 4;
+  sim.passengers.forEach((p, i) => {
+    const col = i % MAX_COLS;
+    const row = Math.floor(i / MAX_COLS);
+    const px  = x + 10 + col * 18;
+    const py  = y + h - 4 - row * 25;
+    drawPerson(px, py, p.color);
+  });
+
+  // Car frame border
+  ctx.strokeStyle = '#3a7abf';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+
+  // Doors
+  const doorAreaX = x + 2;
+  const doorAreaW = w - 4;
+  const doorY     = y + 4;
+  const doorH     = h - 8;
+  const halfW     = doorAreaW / 2;
+  const openPx    = halfW * sim.doorOpen;
+
+  // Left door
+  const ldW = halfW - openPx;
+  if (ldW > 0.5) {
+    const lg = ctx.createLinearGradient(doorAreaX, 0, doorAreaX + ldW, 0);
+    lg.addColorStop(0, '#2a60a0');
+    lg.addColorStop(1, '#3a80c0');
+    ctx.fillStyle = lg;
+    ctx.fillRect(doorAreaX, doorY, ldW, doorH);
+
+    ctx.strokeStyle = '#5aa0e0';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(doorAreaX, doorY, ldW, doorH);
+    // Door panel detail
+    ctx.strokeStyle = '#4a90d0';
+    ctx.strokeRect(doorAreaX + 3, doorY + 4, ldW - 6, doorH - 8);
+  }
+
+  // Right door
+  const rdX = doorAreaX + halfW + openPx;
+  const rdW = halfW - openPx;
+  if (rdW > 0.5) {
+    const rg = ctx.createLinearGradient(rdX, 0, rdX + rdW, 0);
+    rg.addColorStop(0, '#3a80c0');
+    rg.addColorStop(1, '#2a60a0');
+    ctx.fillStyle = rg;
+    ctx.fillRect(rdX, doorY, rdW, doorH);
+
+    ctx.strokeStyle = '#5aa0e0';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rdX, doorY, rdW, doorH);
+    ctx.strokeStyle = '#4a90d0';
+    ctx.strokeRect(rdX + 3, doorY + 4, rdW - 6, doorH - 8);
+  }
+
+  // Floor indicator display (on top of car)
+  ctx.fillStyle = '#0a1a2a';
+  ctx.fillRect(cx - 16, y - 18, 32, 16);
+  ctx.strokeStyle = '#3a6a9a';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx - 16, y - 18, 32, 16);
+  ctx.fillStyle = '#7af';
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(` ${sim.floor}F`, cx, y - 10);
+}
+
+function drawDirectionMarker() {
+  if (sim.direction === 'idle') return;
+  const arrowX = SHAFT_X + SHAFT_W / 2;
+  const arrowY = sim.carY + CAR_H / 2;
+  const isUp   = sim.direction === 'up';
+
+  ctx.save();
+  ctx.fillStyle = isUp ? '#2ecc71' : '#e74c3c';
+  ctx.shadowColor = isUp ? '#2ecc71' : '#e74c3c';
+  ctx.shadowBlur  = 8;
+  ctx.font = '18px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // Draw outside shaft on right
+  ctx.fillText(isUp ? '▲' : '▼', SHAFT_X + SHAFT_W + 52, arrowY);
+  ctx.restore();
+}
+
+function drawHUD() {
+  // Building label
+  ctx.fillStyle = '#3a5a7a';
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('SCAN ELEVATOR', WAIT_X, 8);
+
+  // Passenger count badge
+  const cnt = sim.passengers.length;
+  if (cnt > 0) {
+    const bx = SHAFT_X + SHAFT_W / 2 - 12;
+    const by = sim.carY + CAR_H + 20;
+    ctx.fillStyle = '#1e3d60';
+    ctx.fillRect(bx, by, 24, 14);
+    ctx.fillStyle = '#9cf';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${cnt}p`, bx + 12, by + 7);
+  }
+}
+
+// ─── UI updates ───────────────────────────────────────────────────────────────
+function updateStatus() {
+  const el = document.getElementById('statusBox');
+  if (sim.paused) {
+    el.textContent = '⏸  Paused';
+    return;
+  }
+  if (!sim.running) {
+    el.textContent = `Idle · Floor ${sim.floor}`;
+    return;
+  }
+  switch (sim.phase) {
+    case 'moving':
+      el.textContent = `${sim.direction === 'up' ? '▲' : '▼'} Moving → Floor ${sim.targetFloor}`;
+      break;
+    case 'opening':
+      el.textContent = `Doors opening · Floor ${sim.floor}`;
+      break;
+    case 'dwell':
+      el.textContent = `Doors open · Floor ${sim.floor} · ${sim.dwellTimer.toFixed(1)}s`;
+      break;
+    case 'closing':
+      el.textContent = `Doors closing · Floor ${sim.floor}`;
+      break;
+    default:
+      el.textContent = `Floor ${sim.floor} · awaiting requests`;
+  }
+}
+
+function updateQueue() {
+  const div = document.getElementById('queueDiv');
+  let html = '';
+  for (const p of sim.passengers) {
+    html += `<div class="qi qi-ride"><span class="dot" style="background:${p.color}"></span>Riding → Floor ${p.to}</div>`;
+  }
+  for (let f = 1; f <= N_FLOORS; f++) {
+    for (const p of sim.waiting[f]) {
+      html += `<div class="qi qi-wait"><span class="dot" style="background:${p.color}"></span>Floor ${f} → Floor ${p.to}</div>`;
+    }
+  }
+  div.innerHTML = html || '<div class="empty-msg">No pending requests</div>';
+}
+
+function updateButtons() {
+  document.getElementById('bRun'   ).disabled = sim.running;
+  document.getElementById('bStop'  ).disabled = !sim.running;
+  document.getElementById('bPause' ).disabled = !sim.running || sim.paused;
+  document.getElementById('bResume').disabled = !sim.running || !sim.paused;
+}
+
+// ─── Main loop ────────────────────────────────────────────────────────────────
+function loop(ts) {
+  update(ts);
+  draw();
+  updateStatus();
+  updateQueue();
+  updateButtons();
+  requestAnimationFrame(loop);
+}
+
+// ─── Request helpers ──────────────────────────────────────────────────────────
+function addRequest(from, to) {
+  if (from === to) return;
+  sim.waiting[from].push({ to, color: DEST_COLORS[to], id: sim.uid++ });
+
+  // Wake elevator if idle and running
+  if (sim.running && !sim.paused && sim.phase === 'idle') {
+    kickIdle();
+  }
+}
+
+function kickIdle() {
+  const next = nextTarget();
+  if (next === null) return;
+  if (next === sim.floor) {
+    sim.phase = 'opening';
+  } else {
+    sim.targetFloor = next;
+    sim.direction   = next > sim.floor ? 'up' : 'down';
+    sim.phase       = 'moving';
+  }
+}
+
+// ─── Button wiring ────────────────────────────────────────────────────────────
+document.getElementById('bRun').onclick = () => {
+  sim.running = true;
+  sim.paused  = false;
+  if (sim.phase === 'idle') kickIdle();
+};
+
+document.getElementById('bStop').onclick = () => {
+  sim.running = false;
+  sim.paused  = false;
+};
+
+document.getElementById('bPause').onclick  = () => { sim.paused = true;  };
+document.getElementById('bResume').onclick = () => { sim.paused = false; };
+
+document.getElementById('bAdd').onclick = () => {
+  addRequest(
+    parseInt(document.getElementById('sFrom').value),
+    parseInt(document.getElementById('sTo').value)
+  );
+};
+
+document.getElementById('bRand').onclick = () => {
+  let f, t;
+  do {
+    f = 1 + Math.floor(Math.random() * N_FLOORS);
+    t = 1 + Math.floor(Math.random() * N_FLOORS);
+  } while (f === t);
+  addRequest(f, t);
+  // Briefly highlight the from-floor selector
+  const sFrom = document.getElementById('sFrom');
+  const sTo   = document.getElementById('sTo');
+  sFrom.value = f;
+  sTo.value   = t;
+};
+
+// Prevent same from/to selection
+document.getElementById('sFrom').onchange = function () {
+  const from = parseInt(this.value);
+  const sTo  = document.getElementById('sTo');
+  if (parseInt(sTo.value) === from) {
+    sTo.value = from === N_FLOORS ? 1 : from + 1;
+  }
+};
+
+// ─── Legend ───────────────────────────────────────────────────────────────────
+(function buildLegend() {
+  const div = document.getElementById('legend');
+  for (let f = 1; f <= N_FLOORS; f++) {
+    const item = document.createElement('div');
+    item.className = 'leg-item';
+    item.innerHTML = `<span class="dot" style="background:${DEST_COLORS[f]}"></span>→ Floor ${f}`;
+    div.appendChild(item);
+  }
+})();
+
+// ─── Start ────────────────────────────────────────────────────────────────────
+sim.carY = carTopY(1);
+updateButtons();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
